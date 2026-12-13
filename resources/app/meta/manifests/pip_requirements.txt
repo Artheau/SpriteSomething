@@ -1,5 +1,5 @@
 wheel
 numpy
-pillow
+pillow==10.2.0
 pyyaml
 setuptools

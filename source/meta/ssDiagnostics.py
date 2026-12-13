@@ -1,5 +1,6 @@
 import os
 import platform
+import re
 import subprocess
 import sys
 import source.meta.common.constants as CONST
@@ -7,20 +8,28 @@ from datetime import datetime
 
 hasUTC = True
 try:
-    from datetime import UTC
+  from datetime import UTC
 except ImportError as e:
-    hasUTC = False
+  hasUTC = False
+
+packages = None
 
 if "windows" in platform.system().lower():
   try:
     import pkg_resources
   except:
-    pass
+    pkg_resources = None
+    import importlib.metadata
+    packages = [
+      (dist.metadata["Name"], dist.version)
+      for dist in importlib.metadata.distributions()
+    ]
 
 def diagpad(inbound):
   return inbound.ljust(len("SpriteSomething Version") + 5,'.')
 
-def output():
+def output(anonymize=True
+):
   lines = [
     "SpriteSomething Diagnostics",
     "===========================",
@@ -30,7 +39,14 @@ def output():
   ]
   lines.append(diagpad("OS Version") + "%s %s" % (platform.system(), platform.release()))
   if hasattr(sys, "executable"):
-    lines.append(diagpad("Executable") + sys.executable)
+    executable = sys.executable
+    if anonymize:
+      pattern = r"([^\/\\]*)([\/\\]+)(home|Users)([\/\\]+)([^\/\\]+)(.*)"
+      matches = re.search(pattern, executable)
+      groups = list(matches.groups())
+      groups[4] = "<USERNAME>"
+      executable = "".join(groups)
+    lines.append(diagpad("Executable") + executable)
   lines.append(diagpad("Build Date") + platform.python_build()[1])
   lines.append(diagpad("Compiler") + platform.python_compiler())
   if hasattr(sys, "api_version"):
@@ -40,7 +56,12 @@ def output():
   if hasattr(os, "pathsep"):
     lines.append(diagpad("Path Env Separator") + os.pathsep)
 
-  if("windows" in platform.system().lower() and hasattr(pkg_resources,"working_set") and (len(list(pkg_resources.working_set)) > 0)):
+  if(
+    "windows" in platform.system().lower() and
+    pkg_resources and
+    hasattr(pkg_resources,"working_set") and 
+    (len(list(pkg_resources.working_set)) > 0)
+  ):
     lines.append("")
     lines.append("Packages")
     lines.append("--------")
@@ -54,6 +75,19 @@ def output():
       if len(pkg[0]) > longest_pkg:
         longest_pkg = len(pkg[0])
       pkgs[pkg[0]] = pkg[1]
+    for pkg_name,pkg_ver in pkgs.items():
+      lines.append(pkg_name.ljust(longest_pkg + 5).replace(' ', filler) + pkg_ver)
+  elif packages:
+    lines.append("")
+    lines.append("Packages")
+    lines.append("--------")
+    pkgs = {}
+    longest_pkg = 0
+    filler = '.'
+    for name, version in packages:
+      if len(name) > longest_pkg:
+        longest_pkg = len(name)
+      pkgs[name] = version
     for pkg_name,pkg_ver in pkgs.items():
       lines.append(pkg_name.ljust(longest_pkg + 5).replace(' ', filler) + pkg_ver)
 

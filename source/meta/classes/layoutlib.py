@@ -375,6 +375,7 @@ class Layout():
 
                     #this is a workaround to quantize without dithering
                     paletted_image = this_image._new(this_image.im.convert("P",0,palette_seed.im))
+                    # paletted_image = this_image._new(this_image.im.convert("P",0))
 
                     #have to shift the palette over now to include the transparent pixels correctly
                     #did it this way so that color pixels would not accidentally be matched to transparency
